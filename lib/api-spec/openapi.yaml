@@ -1,22 +1,29 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sales Prospecting API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: prospects
+    description: Prospect/lead management
+  - name: contacts
+    description: Contact management
+  - name: activities
+    description: Activity and outreach tracking
+  - name: dashboard
+    description: Dashboard and analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +31,335 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /prospects:
+    get:
+      operationId: listProspects
+      tags: [prospects]
+      summary: List all prospects
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [new, contacted, qualified, proposal, won, lost]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of prospects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Prospect"
+    post:
+      operationId: createProspect
+      tags: [prospects]
+      summary: Create a new prospect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProspectInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prospect"
+
+  /prospects/{id}:
+    get:
+      operationId: getProspect
+      tags: [prospects]
+      summary: Get a prospect by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Prospect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prospect"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProspect
+      tags: [prospects]
+      summary: Update a prospect
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProspectUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Prospect"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteProspect
+      tags: [prospects]
+      summary: Delete a prospect
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /prospects/{id}/summary:
+    get:
+      operationId: getProspectSummary
+      tags: [prospects]
+      summary: Get a prospect with contacts and recent activities
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Prospect summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProspectSummary"
+
+  /contacts:
+    get:
+      operationId: listContacts
+      tags: [contacts]
+      summary: List contacts
+      parameters:
+        - name: prospectId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of contacts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Contact"
+    post:
+      operationId: createContact
+      tags: [contacts]
+      summary: Create a contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+
+  /contacts/{id}:
+    get:
+      operationId: getContact
+      tags: [contacts]
+      summary: Get a contact by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Contact
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateContact
+      tags: [contacts]
+      summary: Update a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contact"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteContact
+      tags: [contacts]
+      summary: Delete a contact
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /activities:
+    get:
+      operationId: listActivities
+      tags: [activities]
+      summary: List activities
+      parameters:
+        - name: prospectId
+          in: query
+          schema:
+            type: integer
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [call, email, meeting, note]
+      responses:
+        "200":
+          description: List of activities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Activity"
+    post:
+      operationId: createActivity
+      tags: [activities]
+      summary: Create an activity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+
+  /activities/{id}:
+    get:
+      operationId: getActivity
+      tags: [activities]
+      summary: Get an activity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateActivity
+      tags: [activities]
+      summary: Update an activity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+    delete:
+      operationId: deleteActivity
+      tags: [activities]
+      summary: Delete an activity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get pipeline stats and recent activity
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +367,248 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    Prospect:
+      type: object
+      required: [id, name, company, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        company:
+          type: string
+        industry:
+          type: ["string", "null"]
+        website:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [new, contacted, qualified, proposal, won, lost]
+        dealValue:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+
+    ProspectInput:
+      type: object
+      required: [name, company]
+      properties:
+        name:
+          type: string
+        company:
+          type: string
+        industry:
+          type: string
+        website:
+          type: string
+        status:
+          type: string
+          enum: [new, contacted, qualified, proposal, won, lost]
+        dealValue:
+          type: number
+        notes:
+          type: string
+
+    ProspectUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        company:
+          type: string
+        industry:
+          type: string
+        website:
+          type: string
+        status:
+          type: string
+          enum: [new, contacted, qualified, proposal, won, lost]
+        dealValue:
+          type: number
+        notes:
+          type: string
+
+    ProspectSummary:
+      type: object
+      required: [prospect, contacts, recentActivities]
+      properties:
+        prospect:
+          $ref: "#/components/schemas/Prospect"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Contact"
+        recentActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/Activity"
+
+    Contact:
+      type: object
+      required: [id, prospectId, firstName, lastName, createdAt]
+      properties:
+        id:
+          type: integer
+        prospectId:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        title:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ContactInput:
+      type: object
+      required: [prospectId, firstName, lastName]
+      properties:
+        prospectId:
+          type: integer
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+
+    ContactUpdate:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        title:
+          type: string
+        notes:
+          type: string
+
+    Activity:
+      type: object
+      required: [id, prospectId, type, subject, createdAt]
+      properties:
+        id:
+          type: integer
+        prospectId:
+          type: integer
+        contactId:
+          type: ["integer", "null"]
+        type:
+          type: string
+          enum: [call, email, meeting, note]
+        subject:
+          type: string
+        notes:
+          type: ["string", "null"]
+        dueAt:
+          type: ["string", "null"]
+        completedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    ActivityInput:
+      type: object
+      required: [prospectId, type, subject]
+      properties:
+        prospectId:
+          type: integer
+        contactId:
+          type: integer
+        type:
+          type: string
+          enum: [call, email, meeting, note]
+        subject:
+          type: string
+        notes:
+          type: string
+        dueAt:
+          type: string
+        completedAt:
+          type: string
+
+    ActivityUpdate:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [call, email, meeting, note]
+        subject:
+          type: string
+        notes:
+          type: string
+        dueAt:
+          type: string
+        completedAt:
+          type: string
+
+    PipelineStage:
+      type: object
+      required: [status, count, totalValue]
+      properties:
+        status:
+          type: string
+        count:
+          type: integer
+        totalValue:
+          type: number
+
+    RecentActivity:
+      type: object
+      required: [id, type, subject, prospectName, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        subject:
+          type: string
+        prospectName:
+          type: string
+        createdAt:
+          type: string
+
+    DashboardStats:
+      type: object
+      required: [totalProspects, totalPipelineValue, activitiesThisWeek, pipeline, recentActivities]
+      properties:
+        totalProspects:
+          type: integer
+        totalPipelineValue:
+          type: number
+        activitiesThisWeek:
+          type: integer
+        wonDealsValue:
+          type: number
+        pipeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/PipelineStage"
+        recentActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentActivity"
