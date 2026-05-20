@@ -1,464 +1,666 @@
 import { useState } from "react";
-import { useRoute, Link } from "wouter";
-import {
-  useGetProspectSummary,
-  useUpdateProspect,
-  useCreateContact,
-  useDeleteContact,
-  useCreateActivity,
-  useDeleteActivity,
-  getGetProspectSummaryQueryKey,
-} from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useRoute, Link, useLocation } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api, type Track, type EngagementType, type ActivityOutcome } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Phone, Mail, Video, FileText, Plus, Trash2, CheckCircle2, Circle, Globe, Building2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import {
+  ArrowLeft, Star, Phone, Mail, MessageSquare, Building2,
+  CheckCircle2, AlertTriangle, ChevronLeft, ChevronRight, Plus, MapPin, PlayCircle,
+  PhoneMissed, Voicemail, Pencil
+} from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 
-const STATUS_COLORS: Record<string, string> = {
-  new: "bg-slate-100 text-slate-700 border-slate-200",
-  contacted: "bg-blue-50 text-blue-700 border-blue-200",
-  qualified: "bg-violet-50 text-violet-700 border-violet-200",
-  proposal: "bg-amber-50 text-amber-700 border-amber-200",
-  won: "bg-green-50 text-green-700 border-green-200",
-  lost: "bg-red-50 text-red-700 border-red-200",
+const TRACK_CONFIG: Record<Track, { label: string; bg: string; color: string }> = {
+  decision_maker: { label: "Decision Maker", bg: "bg-orange-50 border-orange-200", color: "text-orange-700" },
+  top_agent: { label: "Top Agent", bg: "bg-blue-50 border-blue-200", color: "text-blue-700" },
+  under_15: { label: "Under-15", bg: "bg-teal-50 border-teal-200", color: "text-teal-700" },
 };
 
-const ACTIVITY_ICONS: Record<string, React.ReactNode> = {
-  call: <Phone className="w-3.5 h-3.5" />,
-  email: <Mail className="w-3.5 h-3.5" />,
-  meeting: <Video className="w-3.5 h-3.5" />,
-  note: <FileText className="w-3.5 h-3.5" />,
+const KIND_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  call: Phone,
+  text: MessageSquare,
+  email: Mail,
+  note: AlertTriangle,
 };
 
-const ACTIVITY_COLORS: Record<string, string> = {
-  call: "bg-blue-100 text-blue-600",
-  email: "bg-violet-100 text-violet-600",
-  meeting: "bg-amber-100 text-amber-600",
-  note: "bg-slate-100 text-slate-600",
+const OUTCOME_COLORS: Record<string, string> = {
+  connected: "text-teal-600",
+  voicemail: "text-amber-600",
+  no_answer: "text-slate-400",
+  replied: "text-teal-600",
+  no_reply: "text-slate-400",
+  clicked: "text-[#2864AA]",
+  bounced: "text-red-500",
+  completed: "text-teal-600",
 };
-
-function formatCurrency(val: number | null | undefined) {
-  if (!val) return null;
-  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
-  if (val >= 1_000) return `$${(val / 1_000).toFixed(0)}K`;
-  return `$${val.toFixed(0)}`;
-}
 
 export default function ProspectDetail() {
-  const [, params] = useRoute("/prospects/:id");
-  const id = params ? parseInt(params.id, 10) : 0;
-  const queryClient = useQueryClient();
   const { toast } = useToast();
+  const qc = useQueryClient();
+  const [, params] = useRoute("/prospects/:id");
+  const [, navigate] = useLocation();
+  const id = parseInt(params?.id ?? "");
+  const fromDaily = new URLSearchParams(window.location.search).get("from") === "daily";
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesValue, setNotesValue] = useState("");
+  const [logEngagementType, setLogEngagementType] = useState<EngagementType>("call_answered");
+  const [engagementNotes, setEngagementNotes] = useState("");
+  const [showEngagementForm, setShowEngagementForm] = useState(false);
+  const [logActivityKind, setLogActivityKind] = useState<"call" | "text" | "email" | "note">("call");
+  const [logActivityOutcome, setLogActivityOutcome] = useState<ActivityOutcome>("connected");
+  const [logActivityNotes, setLogActivityNotes] = useState("");
+  const [showActivityForm, setShowActivityForm] = useState(false);
+  const [showCallModal, setShowCallModal] = useState(false);
+  const [callNotes, setCallNotes] = useState("");
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileDraft, setProfileDraft] = useState({
+    firstName: "", lastName: "", phone: "", email: "", brokerage: "", listingsPerYear: "",
+  });
 
-  const [editingStatus, setEditingStatus] = useState(false);
-  const [showAddContact, setShowAddContact] = useState(false);
-  const [showAddActivity, setShowAddActivity] = useState(false);
+  const { data: prospect, isLoading } = useQuery({
+    queryKey: ["prospect", id],
+    queryFn: () => api.getProspect(id),
+    enabled: !isNaN(id),
+  });
 
-  const [contactForm, setContactForm] = useState({ firstName: "", lastName: "", email: "", phone: "", title: "" });
-  const [activityForm, setActivityForm] = useState({ type: "call", subject: "", notes: "", dueAt: "" });
+  const { data: daily } = useQuery({
+    queryKey: ["daily"],
+    queryFn: api.getDaily,
+    enabled: fromDaily,
+    staleTime: 60_000,
+  });
 
-  const { data, isLoading } = useGetProspectSummary(id, { query: { enabled: !!id, queryKey: ["/prospects", id, "summary"] } });
-  const updateMutation = useUpdateProspect();
-  const createContactMutation = useCreateContact();
-  const deleteContactMutation = useDeleteContact();
-  const createActivityMutation = useCreateActivity();
-  const deleteActivityMutation = useDeleteActivity();
+  const dailyIndex = fromDaily && daily ? daily.findIndex((p) => p.id === id) : -1;
+  const prevProspect = dailyIndex > 0 ? daily![dailyIndex - 1] : null;
+  const nextProspect = dailyIndex >= 0 && dailyIndex < (daily?.length ?? 0) - 1 ? daily![dailyIndex + 1] : null;
 
-  function invalidate() {
-    queryClient.invalidateQueries({ queryKey: getGetProspectSummaryQueryKey(id) });
-  }
+  const updateMutation = useMutation({
+    mutationFn: (data: Parameters<typeof api.updateProspect>[1]) => api.updateProspect(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      qc.invalidateQueries({ queryKey: ["prospects"] });
+      qc.invalidateQueries({ queryKey: ["daily"] });
+      setEditingNotes(false);
+      setEditingProfile(false);
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
 
-  function handleStatusChange(status: string) {
-    updateMutation.mutate(
-      { id, data: { status: status as "new" | "contacted" | "qualified" | "proposal" | "won" | "lost" } },
-      {
-        onSuccess: () => { invalidate(); setEditingStatus(false); toast({ title: "Status updated" }); },
-        onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+  const engageMutation = useMutation({
+    mutationFn: () => api.logEngagement(id, { type: logEngagementType, notes: engagementNotes || undefined, qualityScore: 5 }),
+    onSuccess: () => {
+      toast({ title: "Engagement logged" });
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      qc.invalidateQueries({ queryKey: ["daily"] });
+      setShowEngagementForm(false);
+      setEngagementNotes("");
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const activityMutation = useMutation({
+    mutationFn: () =>
+      api.logActivity({
+        prospectId: id,
+        kind: logActivityKind,
+        outcome: logActivityOutcome,
+        notes: logActivityNotes || undefined,
+      }),
+    onSuccess: () => {
+      toast({ title: "Activity logged" });
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      setShowActivityForm(false);
+      setLogActivityNotes("");
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: () => api.activateProspect(id),
+    onSuccess: () => {
+      toast({ title: "Prospect activated", description: "Now in the active outreach rotation." });
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      qc.invalidateQueries({ queryKey: ["prospects"] });
+      qc.invalidateQueries({ queryKey: ["daily"] });
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const logCallMutation = useMutation({
+    mutationFn: async (outcome: ActivityOutcome) => {
+      await api.logActivity({ prospectId: id, kind: "call", outcome, notes: callNotes || undefined });
+      if (outcome === "connected") {
+        await api.logEngagement(id, { type: "call_answered", qualityScore: 5 });
+      } else if (outcome === "voicemail") {
+        await api.logEngagement(id, { type: "call_answered", qualityScore: 1 });
       }
-    );
-  }
+    },
+    onSuccess: () => {
+      toast({ title: "Call logged" });
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      qc.invalidateQueries({ queryKey: ["daily"] });
+      setShowCallModal(false);
+      setCallNotes("");
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
 
-  function handleAddContact() {
-    if (!contactForm.firstName.trim() || !contactForm.lastName.trim()) {
-      toast({ title: "First and last name required", variant: "destructive" });
-      return;
-    }
-    createContactMutation.mutate(
-      {
-        data: {
-          prospectId: id,
-          firstName: contactForm.firstName.trim(),
-          lastName: contactForm.lastName.trim(),
-          email: contactForm.email.trim() || undefined,
-          phone: contactForm.phone.trim() || undefined,
-          title: contactForm.title.trim() || undefined,
-        },
-      },
-      {
-        onSuccess: () => {
-          invalidate();
-          setShowAddContact(false);
-          setContactForm({ firstName: "", lastName: "", email: "", phone: "", title: "" });
-          toast({ title: "Contact added" });
-        },
-        onError: () => toast({ title: "Failed to add contact", variant: "destructive" }),
-      }
-    );
-  }
-
-  function handleAddActivity() {
-    if (!activityForm.subject.trim()) {
-      toast({ title: "Subject is required", variant: "destructive" });
-      return;
-    }
-    createActivityMutation.mutate(
-      {
-        data: {
-          prospectId: id,
-          type: activityForm.type as "call" | "email" | "meeting" | "note",
-          subject: activityForm.subject.trim(),
-          notes: activityForm.notes.trim() || undefined,
-          dueAt: activityForm.dueAt || undefined,
-        },
-      },
-      {
-        onSuccess: () => {
-          invalidate();
-          setShowAddActivity(false);
-          setActivityForm({ type: "call", subject: "", notes: "", dueAt: "" });
-          toast({ title: "Activity logged" });
-        },
-        onError: () => toast({ title: "Failed to log activity", variant: "destructive" }),
-      }
-    );
-  }
-
-  function handleDeleteContact(contactId: number) {
-    if (!confirm("Remove this contact?")) return;
-    deleteContactMutation.mutate(
-      { id: contactId },
-      {
-        onSuccess: () => { invalidate(); toast({ title: "Contact removed" }); },
-        onError: () => toast({ title: "Failed to remove", variant: "destructive" }),
-      }
-    );
-  }
-
-  function handleDeleteActivity(activityId: number) {
-    if (!confirm("Delete this activity?")) return;
-    deleteActivityMutation.mutate(
-      { id: activityId },
-      {
-        onSuccess: () => { invalidate(); toast({ title: "Activity deleted" }); },
-        onError: () => toast({ title: "Failed to delete", variant: "destructive" }),
-      }
-    );
-  }
-
-  function handleMarkComplete(activityId: number, isComplete: boolean) {
-    const mutation = updateMutation;
-    createActivityMutation.mutate; // no-op, using activity update
-    // Use a direct fetch to patch activity
-    fetch(`/api/activities/${activityId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ completedAt: isComplete ? null : new Date().toISOString() }),
-    }).then(() => invalidate());
-  }
+  const sprintMutation = useMutation({
+    mutationFn: () => api.advanceSprint(id),
+    onSuccess: (data) => {
+      toast({ title: data.movedToTier2 ? "Moved to Tier 2 rotation!" : "Sprint advanced" });
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      qc.invalidateQueries({ queryKey: ["daily"] });
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
 
   if (isLoading) {
     return (
-      <div className="p-8 space-y-6">
-        <Skeleton className="h-6 w-32" />
-        <Skeleton className="h-32 rounded-xl" />
-        <Skeleton className="h-48 rounded-xl" />
+      <div className="p-8 space-y-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-64 rounded-xl" />
       </div>
     );
   }
 
-  if (!data) {
+  if (!prospect) {
     return (
-      <div className="p-8 text-center">
-        <p className="text-muted-foreground">Prospect not found</p>
-        <Link href="/prospects">
-          <span className="text-primary hover:underline cursor-pointer text-sm mt-2 inline-block">Back to prospects</span>
-        </Link>
+      <div className="p-8">
+        <p className="text-muted-foreground">Prospect not found.</p>
+        <Link href="/prospects"><span className="text-primary hover:underline cursor-pointer text-sm">← Back to Prospects</span></Link>
       </div>
     );
   }
 
-  const { prospect, contacts, recentActivities } = data;
+  const track = TRACK_CONFIG[prospect.track];
 
   return (
-    <div className="p-8 space-y-6 max-w-5xl">
-      {/* Back */}
-      <Link href="/prospects">
-        <span className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground cursor-pointer transition-colors w-fit">
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Prospects
-        </span>
-      </Link>
+    <div className="p-6 space-y-5 max-w-4xl">
+      {/* Back + Daily List navigation */}
+      <div className="flex items-center justify-between gap-4">
+        <Link href={fromDaily ? "/daily" : "/prospects"}>
+          <span className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground cursor-pointer w-fit">
+            <ArrowLeft className="w-4 h-4" /> {fromDaily ? "Daily List" : "Prospects"}
+          </span>
+        </Link>
+
+        {fromDaily && daily && dailyIndex >= 0 && (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!prevProspect}
+              onClick={() => prevProspect && navigate(`/prospects/${prevProspect.id}?from=daily`)}
+              className="gap-1"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Prev
+            </Button>
+            <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+              {dailyIndex + 1} of {daily.length}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!nextProspect}
+              onClick={() => nextProspect && navigate(`/prospects/${nextProspect.id}?from=daily`)}
+              className="gap-1"
+            >
+              Next
+              <ChevronRight className="w-4 h-4" />
+            </Button>
+          </div>
+        )}
+      </div>
 
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-foreground">{prospect.name}</h1>
-          <div className="flex items-center gap-3 mt-1">
-            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Building2 className="w-3.5 h-3.5" />
-              {prospect.company}
-            </span>
-            {prospect.industry && (
-              <span className="text-muted-foreground text-sm">· {prospect.industry}</span>
-            )}
-            {prospect.website && (
-              <a href={prospect.website} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-1 text-sm text-primary hover:underline">
-                <Globe className="w-3 h-3" />
-                Website
-              </a>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          {formatCurrency(prospect.dealValue) && (
-            <div className="text-right">
-              <p className="text-xs text-muted-foreground">Deal Value</p>
-              <p className="text-xl font-bold text-foreground font-mono">{formatCurrency(prospect.dealValue)}</p>
-            </div>
-          )}
-          {editingStatus ? (
-            <Select value={prospect.status} onValueChange={handleStatusChange}>
-              <SelectTrigger className="w-36">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {["new", "contacted", "qualified", "proposal", "won", "lost"].map((s) => (
-                  <SelectItem key={s} value={s} className="capitalize">{s}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <button onClick={() => setEditingStatus(true)}>
-              <Badge className={`text-xs font-medium border capitalize cursor-pointer hover:opacity-80 transition-opacity ${STATUS_COLORS[prospect.status]}`}>
-                {prospect.status}
-              </Badge>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {prospect.notes && (
-        <div className="bg-muted/50 rounded-lg px-4 py-3 text-sm text-muted-foreground border border-border">
-          {prospect.notes}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Contacts */}
-        <Card className="shadow-sm">
-          <CardHeader className="pb-3 pt-5 px-5 flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-semibold">Contacts</CardTitle>
-            <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs" onClick={() => setShowAddContact(true)}>
-              <Plus className="w-3 h-3" /> Add
-            </Button>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            {contacts.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-3 text-center">No contacts yet</p>
-            ) : (
-              <div className="space-y-3">
-                {contacts.map((c) => (
-                  <div key={c.id} className="flex items-start justify-between group">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {c.firstName} {c.lastName}
-                      </p>
-                      {c.title && <p className="text-xs text-muted-foreground">{c.title}</p>}
-                      <div className="flex items-center gap-3 mt-0.5">
-                        {c.email && (
-                          <a href={`mailto:${c.email}`} className="text-xs text-primary hover:underline flex items-center gap-1">
-                            <Mail className="w-3 h-3" />{c.email}
-                          </a>
-                        )}
-                        {c.phone && (
-                          <span className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Phone className="w-3 h-3" />{c.phone}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => handleDeleteContact(c.id)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+      <div className="flex items-start justify-between gap-4">
+        {editingProfile ? (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-3 flex-1">
+            {([
+              { label: "First Name", field: "firstName", type: "text" },
+              { label: "Last Name", field: "lastName", type: "text" },
+              { label: "Phone", field: "phone", type: "tel" },
+              { label: "Email", field: "email", type: "email" },
+              { label: "Brokerage", field: "brokerage", type: "text" },
+              { label: "Listings / Year", field: "listingsPerYear", type: "number" },
+            ] as { label: string; field: keyof typeof profileDraft; type: string }[]).map(({ label, field, type }) => (
+              <div key={field}>
+                <label className="text-xs text-muted-foreground block mb-0.5">{label}</label>
+                <input
+                  className="w-full text-sm border rounded-md px-2.5 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  type={type}
+                  value={profileDraft[field]}
+                  onChange={(e) => setProfileDraft((prev) => ({ ...prev, [field]: e.target.value }))}
+                />
               </div>
-            )}
-          </CardContent>
-        </Card>
+            ))}
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap mb-1">
+              {prospect.isPriority && <Star className="w-5 h-5 text-[#F15A28] fill-[#F15A28]" />}
+              <h1 className="text-2xl font-bold">{prospect.firstName} {prospect.lastName}</h1>
+              <Badge className={`text-sm border px-2.5 py-0.5 ${track.bg} ${track.color}`}>{track.label}</Badge>
+              {prospect.status === "pool" && (
+                <Badge className="text-xs bg-[#C7D9E4] text-[#0D1529] border-[#b3cad7]">Pool — Not Activated</Badge>
+              )}
+              {prospect.hasHadConversation && (
+                <Badge className="text-xs bg-teal-50 text-teal-700 border-teal-200">Spoke Before</Badge>
+              )}
+              {prospect.hasInhousePhotographer && (
+                <Badge className="text-xs bg-red-50 text-red-700 border-red-200">In-House Photographer</Badge>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {prospect.brokerage && (
+                <span className="flex items-center gap-1.5"><Building2 className="w-4 h-4" />{prospect.brokerage}</span>
+              )}
+              {prospect.phone && (
+                <a href={`tel:${prospect.phone}`} className="flex items-center gap-1.5 hover:text-foreground">
+                  <Phone className="w-4 h-4" />{prospect.phone}
+                </a>
+              )}
+              {prospect.email && (
+                <a href={`mailto:${prospect.email}`} className="flex items-center gap-1.5 hover:text-foreground">
+                  <Mail className="w-4 h-4" />{prospect.email}
+                </a>
+              )}
+              {prospect.officeAddress && (
+                <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4" />{prospect.officeAddress}</span>
+              )}
+            </div>
+          </div>
+        )}
 
-        {/* Info */}
-        <Card className="shadow-sm">
-          <CardHeader className="pb-3 pt-5 px-5">
-            <CardTitle className="text-sm font-semibold">Details</CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5 space-y-3">
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Created</span>
-              <span className="text-foreground">{format(new Date(prospect.createdAt), "MMM d, yyyy")}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Last updated</span>
-              <span className="text-foreground">{formatDistanceToNow(new Date(prospect.updatedAt), { addSuffix: true })}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Activities</span>
-              <span className="text-foreground font-medium">{recentActivities.length}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Contacts</span>
-              <span className="text-foreground font-medium">{contacts.length}</span>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Actions */}
+        {editingProfile ? (
+          <div className="flex gap-2 flex-shrink-0">
+            <Button
+              size="sm"
+              className="bg-[#2864AA] hover:bg-[#1f5090] text-white"
+              disabled={updateMutation.isPending}
+              onClick={() => {
+                const lpy = profileDraft.listingsPerYear !== "" ? parseInt(profileDraft.listingsPerYear) : undefined;
+                updateMutation.mutate({
+                  firstName: profileDraft.firstName,
+                  lastName: profileDraft.lastName,
+                  phone: profileDraft.phone || undefined,
+                  email: profileDraft.email || undefined,
+                  brokerage: profileDraft.brokerage || undefined,
+                  listingsPerYear: lpy,
+                });
+              }}
+            >
+              {updateMutation.isPending ? "Saving…" : "Save"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setEditingProfile(false)}>
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <div className="flex gap-2 flex-shrink-0 flex-wrap">
+            {prospect.phone && (
+              <Button
+                size="sm"
+                className="bg-[#F15A28] hover:bg-[#d64e22] text-white gap-1.5"
+                onClick={() => {
+                  window.open(`tel:${prospect.phone}`);
+                  setShowCallModal(true);
+                }}
+              >
+                <Phone className="w-4 h-4" />
+                Call
+              </Button>
+            )}
+            {prospect.status === "pool" && (
+              <Button
+                size="sm"
+                className="bg-[#2864AA] hover:bg-[#1f5090] text-white gap-1.5"
+                disabled={activateMutation.isPending}
+                onClick={() => activateMutation.mutate()}
+              >
+                <PlayCircle className="w-4 h-4" />
+                Activate into Rotation
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => updateMutation.mutate({ isPriority: !prospect.isPriority })}
+            >
+              <Star className={`w-4 h-4 mr-1.5 ${prospect.isPriority ? "fill-[#F15A28] text-[#F15A28]" : ""}`} />
+              {prospect.isPriority ? "Unmark Priority" : "Mark Priority"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setProfileDraft({
+                  firstName: prospect.firstName,
+                  lastName: prospect.lastName,
+                  phone: prospect.phone ?? "",
+                  email: prospect.email ?? "",
+                  brokerage: prospect.brokerage ?? "",
+                  listingsPerYear: prospect.listingsPerYear != null ? String(prospect.listingsPerYear) : "",
+                });
+                setEditingProfile(true);
+              }}
+            >
+              <Pencil className="w-4 h-4 mr-1.5" />
+              Edit
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Activity timeline */}
-      <Card className="shadow-sm">
-        <CardHeader className="pb-3 pt-5 px-5 flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-sm font-semibold">Activity Timeline</CardTitle>
-          <Button size="sm" variant="outline" className="gap-1.5 h-7 text-xs" onClick={() => setShowAddActivity(true)}>
-            <Plus className="w-3 h-3" /> Log Activity
+      {/* Cycle & Engagement status */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: "Cycle", value: prospect.tier === 1 ? "Sprint" : `Cycle ${prospect.cycleNumber}` },
+          { label: "Position", value: prospect.tier === 1 ? `Step ${prospect.sprintStep}/5` : `Week ${prospect.cycleWeek ?? "?"}/8` },
+          { label: "Engagements", value: prospect.engagementCountThisCycle },
+          { label: "Listings/Yr", value: prospect.listingsPerYear ?? "—" },
+        ].map(({ label, value }) => (
+          <Card key={label} className="shadow-sm">
+            <CardContent className="pt-4 pb-3 px-4">
+              <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">{label}</p>
+              <p className="text-xl font-bold">{value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Territory & Sprint controls */}
+      <div className="flex flex-wrap gap-2">
+        {prospect.territory && (
+          <Badge className="text-sm border bg-muted border-border text-foreground px-3 py-1">
+            {prospect.territory.displayName} · {prospect.territory.currentChannel}
+          </Badge>
+        )}
+        {prospect.tier === 1 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => sprintMutation.mutate()}
+            disabled={sprintMutation.isPending}
+          >
+            <ChevronRight className="w-4 h-4 mr-1" />
+            {prospect.sprintStep >= 5 ? "Complete Sprint → Tier 2" : `Advance Sprint (Step ${prospect.sprintStep} → ${prospect.sprintStep + 1})`}
           </Button>
-        </CardHeader>
-        <CardContent className="px-5 pb-5">
-          {recentActivities.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">No activities logged yet</p>
-          ) : (
-            <div className="space-y-4">
-              {recentActivities.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-3 group">
-                  <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${ACTIVITY_COLORS[activity.type]}`}>
-                    {ACTIVITY_ICONS[activity.type]}
+        )}
+        {prospect.isActive && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-red-600 hover:bg-red-50"
+            onClick={() => updateMutation.mutate({ hasInhousePhotographer: true })}
+          >
+            <AlertTriangle className="w-4 h-4 mr-1" /> Has In-House Photographer
+          </Button>
+        )}
+        {prospect.isActive && prospect.track === "top_agent" && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-teal-700 hover:bg-teal-50"
+            onClick={() => updateMutation.mutate({ conversionType: "meeting_booked" })}
+          >
+            <CheckCircle2 className="w-4 h-4 mr-1" /> Meeting Booked
+          </Button>
+        )}
+        {prospect.isActive && prospect.track === "under_15" && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-teal-700 hover:bg-teal-50"
+            onClick={() => updateMutation.mutate({ conversionType: "shoot_booked" })}
+          >
+            <CheckCircle2 className="w-4 h-4 mr-1" /> Shoot Booked
+          </Button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        {/* Left: Notes + Log */}
+        <div className="lg:col-span-2 space-y-4">
+          {/* Notes */}
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 pt-4 px-4">
+              <CardTitle className="text-sm flex items-center justify-between">
+                Notes
+                <button
+                  className="text-xs text-primary hover:underline font-normal"
+                  onClick={() => {
+                    setNotesValue(prospect.notes ?? "");
+                    setEditingNotes(true);
+                  }}
+                >
+                  Edit
+                </button>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4">
+              {editingNotes ? (
+                <div className="space-y-2">
+                  <Textarea
+                    value={notesValue}
+                    onChange={(e) => setNotesValue(e.target.value)}
+                    rows={4}
+                    className="text-sm"
+                    autoFocus
+                  />
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => updateMutation.mutate({ notes: notesValue })} disabled={updateMutation.isPending}>
+                      Save
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setEditingNotes(false)}>Cancel</Button>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-foreground">{activity.subject}</p>
-                      <button onClick={() => handleMarkComplete(activity.id, !!activity.completedAt)}>
-                        {activity.completedAt
-                          ? <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
-                          : <Circle className="w-3.5 h-3.5 text-muted-foreground/50 hover:text-muted-foreground" />}
-                      </button>
-                    </div>
-                    {activity.notes && (
-                      <p className="text-xs text-muted-foreground mt-0.5">{activity.notes}</p>
-                    )}
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}
-                      {activity.completedAt && <span className="ml-2 text-green-600">Completed</span>}
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteActivity(activity.id)}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
                 </div>
+              ) : (
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap min-h-[3rem]">
+                  {prospect.notes || "No notes yet. Click Edit to add."}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Log Engagement */}
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 pt-4 px-4">
+              <CardTitle className="text-sm flex items-center justify-between">
+                Log Engagement
+                <button className="text-xs text-primary hover:underline font-normal" onClick={() => setShowEngagementForm(!showEngagementForm)}>
+                  {showEngagementForm ? "Cancel" : <><Plus className="w-3 h-3 inline mr-0.5" />Log</>}
+                </button>
+              </CardTitle>
+            </CardHeader>
+            {showEngagementForm && (
+              <CardContent className="px-4 pb-4 space-y-2">
+                <Select value={logEngagementType} onValueChange={(v) => setLogEngagementType(v as EngagementType)}>
+                  <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="call_answered">Call Answered</SelectItem>
+                    <SelectItem value="text_replied">Text Replied</SelectItem>
+                    <SelectItem value="email_clicked">Email Clicked</SelectItem>
+                    <SelectItem value="email_replied">Email Replied</SelectItem>
+                    <SelectItem value="substantive_conversation">Substantive Conversation</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Textarea
+                  placeholder="Notes..."
+                  value={engagementNotes}
+                  onChange={(e) => setEngagementNotes(e.target.value)}
+                  rows={2}
+                  className="text-sm"
+                />
+                <Button size="sm" onClick={() => engageMutation.mutate()} disabled={engageMutation.isPending}>
+                  Log Engagement
+                </Button>
+              </CardContent>
+            )}
+          </Card>
+
+          {/* Log Activity */}
+          <Card className="shadow-sm">
+            <CardHeader className="pb-2 pt-4 px-4">
+              <CardTitle className="text-sm flex items-center justify-between">
+                Log Activity
+                <button className="text-xs text-primary hover:underline font-normal" onClick={() => setShowActivityForm(!showActivityForm)}>
+                  {showActivityForm ? "Cancel" : <><Plus className="w-3 h-3 inline mr-0.5" />Log</>}
+                </button>
+              </CardTitle>
+            </CardHeader>
+            {showActivityForm && (
+              <CardContent className="px-4 pb-4 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <Select value={logActivityKind} onValueChange={(v) => setLogActivityKind(v as "call" | "text" | "email" | "note")}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Type" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="call">Call</SelectItem>
+                      <SelectItem value="text">Text</SelectItem>
+                      <SelectItem value="email">Email</SelectItem>
+                      <SelectItem value="note">Note</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={logActivityOutcome} onValueChange={(v) => setLogActivityOutcome(v as ActivityOutcome)}>
+                    <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Outcome" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="connected">Connected</SelectItem>
+                      <SelectItem value="voicemail">Voicemail</SelectItem>
+                      <SelectItem value="no_answer">No Answer</SelectItem>
+                      <SelectItem value="replied">Replied</SelectItem>
+                      <SelectItem value="no_reply">No Reply</SelectItem>
+                      <SelectItem value="clicked">Clicked</SelectItem>
+                      <SelectItem value="completed">Completed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Textarea
+                  placeholder="Notes..."
+                  value={logActivityNotes}
+                  onChange={(e) => setLogActivityNotes(e.target.value)}
+                  rows={2}
+                  className="text-sm"
+                />
+                <Button size="sm" onClick={() => activityMutation.mutate()} disabled={activityMutation.isPending}>
+                  Log Activity
+                </Button>
+              </CardContent>
+            )}
+          </Card>
+        </div>
+
+        {/* Right: Activity timeline */}
+        <div className="lg:col-span-3">
+          <Card className="shadow-sm h-full">
+            <CardHeader className="pb-2 pt-4 px-4">
+              <CardTitle className="text-sm">Activity History</CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-4">
+              {(!prospect.activities?.length && !prospect.engagements?.length) ? (
+                <p className="text-sm text-muted-foreground text-center py-6">No activity recorded yet.</p>
+              ) : (
+                <div className="space-y-2.5 max-h-[60vh] overflow-y-auto">
+                  {/* Combine and sort activities + engagements */}
+                  {[
+                    ...(prospect.activities ?? []).map((a) => ({ ...a, _type: "activity" as const, _date: a.createdAt })),
+                    ...(prospect.engagements ?? []).map((e) => ({ ...e, _type: "engagement" as const, _date: e.occurredAt })),
+                  ]
+                    .sort((a, b) => new Date(b._date).getTime() - new Date(a._date).getTime())
+                    .map((item) => {
+                      if (item._type === "engagement") {
+                        return (
+                          <div key={`e-${item.id}`} className="flex items-start gap-2.5 text-sm">
+                            <div className="w-5 h-5 rounded-full bg-teal-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                              <CheckCircle2 className="w-3 h-3 text-teal-600" />
+                            </div>
+                            <div className="flex-1">
+                              <span className="font-medium text-teal-700">
+                                {item.type.replace(/_/g, " ")}
+                              </span>
+                              {item.notes && <p className="text-xs text-muted-foreground mt-0.5">{item.notes}</p>}
+                              <p className="text-xs text-muted-foreground">
+                                {formatDistanceToNow(new Date(item._date), { addSuffix: true })}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      }
+                      const a = item as typeof prospect.activities[0] & { _type: "activity"; _date: string };
+                      const Icon = KIND_ICONS[a.kind] ?? Phone;
+                      return (
+                        <div key={`a-${a.id}`} className="flex items-start gap-2.5 text-sm">
+                          <div className="w-5 h-5 rounded-full bg-muted flex items-center justify-center flex-shrink-0 mt-0.5">
+                            <Icon className="w-3 h-3 text-muted-foreground" />
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium capitalize">{a.kind}</span>
+                              {a.outcome && (
+                                <span className={`text-xs font-medium ${OUTCOME_COLORS[a.outcome] ?? "text-slate-500"}`}>
+                                  · {a.outcome.replace(/_/g, " ")}
+                                </span>
+                              )}
+                            </div>
+                            {a.notes && <p className="text-xs text-muted-foreground mt-0.5">{a.notes}</p>}
+                            <p className="text-xs text-muted-foreground">
+                              {formatDistanceToNow(new Date(a._date), { addSuffix: true })}
+                              {a.completedAt && ` · ${format(new Date(a.completedAt), "MMM d, h:mm a")}`}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Call outcome modal */}
+      <Dialog open={showCallModal} onOpenChange={(open) => { if (!open) { setShowCallModal(false); setCallNotes(""); } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Log call outcome — {prospect.firstName} {prospect.lastName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { value: "connected" as ActivityOutcome, label: "Connected", icon: CheckCircle2, color: "border-teal-500 text-teal-700 hover:bg-teal-50" },
+                { value: "voicemail" as ActivityOutcome, label: "Voicemail", icon: Voicemail, color: "" },
+                { value: "no_answer" as ActivityOutcome, label: "No Answer", icon: PhoneMissed, color: "" },
+              ]).map(({ value, label, icon: Icon, color }) => (
+                <Button
+                  key={value}
+                  variant="outline"
+                  className={`flex-col h-16 gap-1.5 ${color}`}
+                  disabled={logCallMutation.isPending}
+                  onClick={() => logCallMutation.mutate(value)}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="text-xs">{label}</span>
+                </Button>
               ))}
             </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Add contact dialog */}
-      <Dialog open={showAddContact} onOpenChange={setShowAddContact}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Add Contact</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label>First Name *</Label>
-                <Input value={contactForm.firstName} onChange={(e) => setContactForm((f) => ({ ...f, firstName: e.target.value }))} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Last Name *</Label>
-                <Input value={contactForm.lastName} onChange={(e) => setContactForm((f) => ({ ...f, lastName: e.target.value }))} />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Title</Label>
-              <Input placeholder="VP of Engineering" value={contactForm.title} onChange={(e) => setContactForm((f) => ({ ...f, title: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Email</Label>
-              <Input type="email" value={contactForm.email} onChange={(e) => setContactForm((f) => ({ ...f, email: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Phone</Label>
-              <Input type="tel" value={contactForm.phone} onChange={(e) => setContactForm((f) => ({ ...f, phone: e.target.value }))} />
-            </div>
+            <Textarea
+              placeholder="Notes (optional)..."
+              value={callNotes}
+              onChange={(e) => setCallNotes(e.target.value)}
+              rows={2}
+              className="text-sm"
+            />
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddContact(false)}>Cancel</Button>
-            <Button onClick={handleAddContact} disabled={createContactMutation.isPending}>
-              {createContactMutation.isPending ? "Adding..." : "Add Contact"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Add activity dialog */}
-      <Dialog open={showAddActivity} onOpenChange={setShowAddActivity}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Log Activity</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label>Type</Label>
-              <Select value={activityForm.type} onValueChange={(v) => setActivityForm((f) => ({ ...f, type: v }))}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="call">Call</SelectItem>
-                  <SelectItem value="email">Email</SelectItem>
-                  <SelectItem value="meeting">Meeting</SelectItem>
-                  <SelectItem value="note">Note</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Subject *</Label>
-              <Input placeholder="e.g. Initial discovery call" value={activityForm.subject} onChange={(e) => setActivityForm((f) => ({ ...f, subject: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea placeholder="What happened?" rows={3} value={activityForm.notes} onChange={(e) => setActivityForm((f) => ({ ...f, notes: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Due Date</Label>
-              <Input type="datetime-local" value={activityForm.dueAt} onChange={(e) => setActivityForm((f) => ({ ...f, dueAt: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddActivity(false)}>Cancel</Button>
-            <Button onClick={handleAddActivity} disabled={createActivityMutation.isPending}>
-              {createActivityMutation.isPending ? "Logging..." : "Log Activity"}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

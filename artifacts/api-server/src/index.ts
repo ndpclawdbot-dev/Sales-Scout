@@ -1,18 +1,11 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { evaluateCycles } from "./lib/cycleEvaluation";
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
-
-const port = Number(rawPort);
+const port = Number(process.env["PORT"] ?? "3001");
 
 if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
+  throw new Error(`Invalid PORT value: "${process.env["PORT"]}"`);
 }
 
 app.listen(port, (err) => {
@@ -22,4 +15,43 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  // Run cycle evaluation once at startup (catches any missed overnight runs)
+  evaluateCycles()
+    .then(({ evaluated, advanced, deactivated }) => {
+      if (evaluated > 0) {
+        logger.info({ evaluated, advanced, deactivated }, "Cycle evaluation complete");
+      }
+    })
+    .catch((err: Error) => logger.error({ err }, "Cycle evaluation failed"));
+
+  // Schedule nightly cycle evaluation at 2am
+  scheduleDailyAt(2, 0, () => {
+    evaluateCycles()
+      .then(({ evaluated, advanced, deactivated }) => {
+        logger.info({ evaluated, advanced, deactivated }, "Nightly cycle evaluation complete");
+      })
+      .catch((err: Error) => logger.error({ err }, "Nightly cycle evaluation failed"));
+  });
 });
+
+function scheduleDailyAt(hour: number, minute: number, task: () => void) {
+  function getNextRun(): number {
+    const now = new Date();
+    const next = new Date();
+    next.setHours(hour, minute, 0, 0);
+    if (next <= now) {
+      next.setDate(next.getDate() + 1);
+    }
+    return next.getTime() - now.getTime();
+  }
+
+  function scheduleNext() {
+    setTimeout(() => {
+      task();
+      scheduleNext();
+    }, getNextRun());
+  }
+
+  scheduleNext();
+}

@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(Get-ChildItem -Path \"C:\\\\Projects\\\\Sales-Scout\" -Recurse -File -Name)",
+      "Bash(Select-Object -First 50)",
+      "Bash(pnpm install *)",
+      "Bash(node *)",
+      "Bash(pnpm --version)",
+      "Bash(pnpm run *)",
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(Start-Sleep -Seconds 4)",
+      "Bash(Invoke-WebRequest -Uri \"http://localhost:3001/api/healthz\" -UseBasicParsing)",
+      "Bash(Select-Object -ExpandProperty Content)",
+      "Bash(Get-ChildItem \"C:\\\\Projects\\\\Sales-Scout\\\\lib\\\\db\\\\src\" -Recurse)",
+      "Bash(Select-Object FullName)",
+      "Bash(DATABASE_URL=\"postgresql://x:x@localhost/x\" pnpm push-force)",
+      "mcp__claude_ai_Zoho_CRM__getFields",
+      "mcp__claude_ai_Zoho_CRM__getAllTerritories",
+      "Bash(python *)",
+      "Bash(pnpm --filter sales-app exec tsc --noEmit)",
+      "Bash(pnpm push-force *)",
+      "Bash(pnpm --filter api-server exec tsc --noEmit)",
+      "Bash(pnpm --filter @workspace/db run build)",
+      "Bash(findstr /i \"script\\\\|build\\\\|main\\\\|exports\")",
+      "Bash(npx tsc *)",
+      "Bash(npx tsx --env-file=lib/db/.env -e ' *)",
+      "Bash(where psql *)",
+      "Bash(npm run *)"
+    ]
+  }
+}

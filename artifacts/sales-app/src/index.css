@@ -74,53 +74,61 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 220 20% 97%;
-  --foreground: 222 47% 11%;
-  --border: 220 13% 90%;
+  /* Nextdoor Photos brand palette */
+  /* Orange #F15A28 → 15 88% 55% */
+  /* Blue Black #0D1529 → 223 52% 11% */
+  /* Teal #5BB6BC → 184 42% 55% */
+  /* Cream #F4F1E0 → 51 48% 92% */
+  /* Sky Blue #C7D9E4 → 203 35% 84% */
+  /* Tobias Blue #2864AA → 212 62% 41% */
+
+  --background: 51 48% 92%;
+  --foreground: 223 52% 11%;
+  --border: 220 15% 80%;
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --card-border: 220 13% 91%;
-  --sidebar: 222 47% 14%;
-  --sidebar-foreground: 220 15% 88%;
-  --sidebar-border: 222 35% 20%;
-  --sidebar-primary: 221 83% 60%;
+  --card-foreground: 223 52% 11%;
+  --card-border: 220 13% 88%;
+  --sidebar: 223 52% 11%;
+  --sidebar-foreground: 220 20% 78%;
+  --sidebar-border: 223 35% 18%;
+  --sidebar-primary: 15 88% 55%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 222 40% 20%;
-  --sidebar-accent-foreground: 220 15% 92%;
-  --sidebar-ring: 221 83% 60%;
+  --sidebar-accent: 223 40% 17%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-ring: 184 42% 55%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
-  --popover-border: 220 13% 91%;
-  --primary: 221 83% 53%;
+  --popover-foreground: 223 52% 11%;
+  --popover-border: 220 13% 88%;
+  --primary: 15 88% 55%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 220 14% 94%;
-  --secondary-foreground: 222 47% 20%;
-  --muted: 220 14% 95%;
-  --muted-foreground: 220 9% 46%;
-  --accent: 221 83% 95%;
-  --accent-foreground: 221 83% 35%;
+  --secondary: 203 30% 88%;
+  --secondary-foreground: 223 52% 20%;
+  --muted: 220 14% 87%;
+  --muted-foreground: 220 9% 45%;
+  --accent: 184 30% 87%;
+  --accent-foreground: 184 42% 28%;
   --destructive: 0 72% 51%;
   --destructive-foreground: 0 0% 100%;
-  --input: 220 13% 88%;
-  --ring: 221 83% 53%;
-  --chart-1: 221 83% 53%;
-  --chart-2: 142 71% 45%;
-  --chart-3: 38 92% 50%;
-  --chart-4: 0 72% 51%;
-  --chart-5: 270 70% 58%;
+  --input: 220 13% 84%;
+  --ring: 184 42% 55%;
+  --chart-1: 15 88% 55%;
+  --chart-2: 184 42% 55%;
+  --chart-3: 212 62% 41%;
+  --chart-4: 38 92% 50%;
+  --chart-5: 203 35% 65%;
 
-  --app-font-sans: 'Inter', sans-serif;
+  --app-font-sans: 'Helvetica Neue', Helvetica, Arial, system-ui, -apple-system, sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: Menlo, monospace;
   --radius: 0.5rem;
-  --shadow-2xs: 0px 1px 2px 0px hsl(222 47% 11% / 0.04);
-  --shadow-xs: 0px 1px 3px 0px hsl(222 47% 11% / 0.06);
-  --shadow-sm: 0px 1px 3px 0px hsl(222 47% 11% / 0.06), 0px 1px 2px -1px hsl(222 47% 11% / 0.04);
-  --shadow: 0px 2px 4px 0px hsl(222 47% 11% / 0.06), 0px 1px 2px -1px hsl(222 47% 11% / 0.04);
-  --shadow-md: 0px 4px 8px -2px hsl(222 47% 11% / 0.08), 0px 2px 4px -2px hsl(222 47% 11% / 0.04);
-  --shadow-lg: 0px 8px 16px -4px hsl(222 47% 11% / 0.10), 0px 4px 8px -4px hsl(222 47% 11% / 0.04);
-  --shadow-xl: 0px 16px 32px -8px hsl(222 47% 11% / 0.12), 0px 8px 16px -8px hsl(222 47% 11% / 0.06);
-  --shadow-2xl: 0px 24px 48px -12px hsl(222 47% 11% / 0.18);
+  --shadow-2xs: 0px 1px 2px 0px hsl(223 52% 11% / 0.04);
+  --shadow-xs: 0px 1px 3px 0px hsl(223 52% 11% / 0.06);
+  --shadow-sm: 0px 1px 3px 0px hsl(223 52% 11% / 0.06), 0px 1px 2px -1px hsl(223 52% 11% / 0.04);
+  --shadow: 0px 2px 4px 0px hsl(223 52% 11% / 0.06), 0px 1px 2px -1px hsl(223 52% 11% / 0.04);
+  --shadow-md: 0px 4px 8px -2px hsl(223 52% 11% / 0.08), 0px 2px 4px -2px hsl(223 52% 11% / 0.04);
+  --shadow-lg: 0px 8px 16px -4px hsl(223 52% 11% / 0.10), 0px 4px 8px -4px hsl(223 52% 11% / 0.04);
+  --shadow-xl: 0px 16px 32px -8px hsl(223 52% 11% / 0.12), 0px 8px 16px -8px hsl(223 52% 11% / 0.06);
+  --shadow-2xl: 0px 24px 48px -12px hsl(223 52% 11% / 0.18);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 

@@ -47,3 +47,8 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Local dev environment files
+.env
+artifacts/**/.env
+lib/**/.env

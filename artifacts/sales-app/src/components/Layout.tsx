@@ -1,12 +1,14 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Users, Contact, Activity, TrendingUp } from "lucide-react";
+import { LayoutDashboard, Users, Map, MessageSquare, Settings, Camera, CalendarClock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Daily List", icon: CalendarClock },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/prospects", label: "Prospects", icon: Users },
-  { href: "/contacts", label: "Contacts", icon: Contact },
-  { href: "/activities", label: "Activities", icon: Activity },
+  { href: "/territories", label: "Territories", icon: Map },
+  { href: "/messages", label: "Messages", icon: MessageSquare },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 interface LayoutProps {
@@ -19,27 +21,30 @@ export default function Layout({ children }: LayoutProps) {
   return (
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Sidebar */}
-      <aside className="flex flex-col w-60 bg-sidebar text-sidebar-foreground flex-shrink-0">
+      <aside className="flex flex-col w-56 bg-sidebar text-sidebar-foreground flex-shrink-0">
         {/* Logo */}
-        <div className="flex items-center gap-2.5 px-6 h-16 border-b border-sidebar-border">
-          <div className="w-7 h-7 rounded-md bg-sidebar-primary flex items-center justify-center">
-            <TrendingUp className="w-4 h-4 text-sidebar-primary-foreground" />
+        <div className="flex items-center gap-3 px-5 h-16 border-b border-sidebar-border">
+          <div className="w-8 h-8 rounded-lg bg-[#F15A28] flex items-center justify-center flex-shrink-0">
+            <Camera className="w-4 h-4 text-white" />
           </div>
-          <span className="font-semibold text-[15px] tracking-tight text-white">Pipeline</span>
+          <div>
+            <div className="font-bold text-[14px] tracking-tight text-white leading-tight">Sales Scout</div>
+            <div className="text-[10px] text-sidebar-foreground/60 tracking-wide leading-tight">Nextdoor Photos</div>
+          </div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 py-4 px-3 space-y-0.5">
+        <nav className="flex-1 py-4 px-2 space-y-0.5">
           {navItems.map(({ href, label, icon: Icon }) => {
             const isActive = href === "/" ? location === "/" : location.startsWith(href);
             return (
               <Link key={href} href={href}>
                 <div
                   className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer",
+                    "flex items-center gap-3 pl-[10px] pr-3 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer border-l-2",
                     isActive
-                      ? "bg-sidebar-accent text-white"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-white"
+                      ? "border-[#5BB6BC] bg-white/10 text-white"
+                      : "border-transparent text-sidebar-foreground hover:bg-white/5 hover:text-white"
                   )}
                 >
                   <Icon className="w-4 h-4 flex-shrink-0" />
@@ -50,9 +55,8 @@ export default function Layout({ children }: LayoutProps) {
           })}
         </nav>
 
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-sidebar-border">
-          <p className="text-xs text-sidebar-foreground/50">Sales Prospecting</p>
+        <div className="px-5 py-4 border-t border-sidebar-border">
+          <p className="text-[11px] text-sidebar-foreground/40 font-medium tracking-wider uppercase">v2.0</p>
         </div>
       </aside>
 

@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Layout from "@/components/Layout";
+import DailyActionList from "@/pages/DailyActionList";
 import Dashboard from "@/pages/Dashboard";
 import Prospects from "@/pages/Prospects";
 import ProspectDetail from "@/pages/ProspectDetail";
-import Contacts from "@/pages/Contacts";
-import Activities from "@/pages/Activities";
+import Territories from "@/pages/Territories";
+import Messages from "@/pages/Messages";
+import Settings from "@/pages/Settings";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient({
@@ -23,18 +25,20 @@ function Router() {
   return (
     <Layout>
       <Switch>
-        <Route path="/" component={Dashboard} />
+        <Route path="/" component={DailyActionList} />
+        <Route path="/dashboard" component={Dashboard} />
         <Route path="/prospects" component={Prospects} />
         <Route path="/prospects/:id" component={ProspectDetail} />
-        <Route path="/contacts" component={Contacts} />
-        <Route path="/activities" component={Activities} />
+        <Route path="/territories" component={Territories} />
+        <Route path="/messages" component={Messages} />
+        <Route path="/settings" component={Settings} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
   );
 }
 
-function App() {
+export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -46,5 +50,3 @@ function App() {
     </QueryClientProvider>
   );
 }
-
-export default App;
