@@ -67,9 +67,15 @@ function ProspectCard({ prospect, onAction }: { prospect: DailyProspect; onActio
               <Badge className="text-xs bg-green-50 text-green-700 border-green-200">Spoke Before</Badge>
             )}
             <Badge className="text-xs bg-slate-50 text-slate-600 border-slate-200">
-              Cycle {prospect.cycleNumber}
-              {prospect.tier === 2 && prospect.cycleWeek && ` · Wk ${prospect.cycleWeek}/8`}
-              {prospect.tier === 1 && ` · Sprint Step ${prospect.sprintStep}`}
+              {prospect.track === "decision_maker" && prospect.dmWeek ? (
+                `DM · Wk ${prospect.dmWeek}/4`
+              ) : (
+                <>
+                  Cycle {prospect.cycleNumber}
+                  {prospect.tier === 2 && prospect.cycleWeek && ` · Wk ${prospect.cycleWeek}/8`}
+                  {prospect.tier === 1 && ` · Sprint Step ${prospect.sprintStep}`}
+                </>
+              )}
             </Badge>
           </div>
 
