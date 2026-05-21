@@ -1,6 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { evaluateCycles } from "./lib/cycleEvaluation";
+import { evaluateCycles, evaluateDecisionMakers } from "./lib/cycleEvaluation";
 
 const port = Number(process.env["PORT"] ?? "3001");
 
@@ -16,24 +16,35 @@ app.listen(port, (err) => {
 
   logger.info({ port }, "Server listening");
 
-  // Run cycle evaluation once at startup (catches any missed overnight runs)
+  // Run evaluations once at startup (catches any missed overnight runs)
+  runAllEvaluations("Startup");
+
+  // Schedule nightly evaluations at 2am
+  scheduleDailyAt(2, 0, () => runAllEvaluations("Nightly"));
+});
+
+function runAllEvaluations(label: string) {
   evaluateCycles()
     .then(({ evaluated, advanced, deactivated }) => {
-      if (evaluated > 0) {
-        logger.info({ evaluated, advanced, deactivated }, "Cycle evaluation complete");
+      if (evaluated > 0 || label === "Nightly") {
+        logger.info({ evaluated, advanced, deactivated }, `${label} cycle evaluation complete`);
       }
     })
-    .catch((err: Error) => logger.error({ err }, "Cycle evaluation failed"));
+    .catch((err: Error) => logger.error({ err }, `${label} cycle evaluation failed`));
 
-  // Schedule nightly cycle evaluation at 2am
-  scheduleDailyAt(2, 0, () => {
-    evaluateCycles()
-      .then(({ evaluated, advanced, deactivated }) => {
-        logger.info({ evaluated, advanced, deactivated }, "Nightly cycle evaluation complete");
-      })
-      .catch((err: Error) => logger.error({ err }, "Nightly cycle evaluation failed"));
-  });
-});
+  evaluateDecisionMakers()
+    .then(({ evaluated, advanced, droppedUnresponsive }) => {
+      if (evaluated > 0 || label === "Nightly") {
+        logger.info(
+          { evaluated, advanced, droppedUnresponsive },
+          `${label} decision-maker evaluation complete`
+        );
+      }
+    })
+    .catch((err: Error) =>
+      logger.error({ err }, `${label} decision-maker evaluation failed`)
+    );
+}
 
 function scheduleDailyAt(hour: number, minute: number, task: () => void) {
   function getNextRun(): number {

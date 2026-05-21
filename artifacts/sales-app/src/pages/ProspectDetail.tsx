@@ -366,8 +366,28 @@ export default function ProspectDetail() {
       {/* Cycle & Engagement status */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Cycle", value: prospect.tier === 1 ? "Sprint" : `Cycle ${prospect.cycleNumber}` },
-          { label: "Position", value: prospect.tier === 1 ? `Step ${prospect.sprintStep}/5` : `Week ${prospect.cycleWeek ?? "?"}/8` },
+          {
+            label: prospect.track === "decision_maker" ? "DM Cycle" : "Cycle",
+            value:
+              prospect.track === "decision_maker"
+                ? prospect.dmWeek
+                  ? "Active"
+                  : prospect.tier === 1
+                    ? "Sprint"
+                    : "—"
+                : prospect.tier === 1
+                  ? "Sprint"
+                  : `Cycle ${prospect.cycleNumber}`,
+          },
+          {
+            label: "Position",
+            value:
+              prospect.track === "decision_maker" && prospect.dmWeek
+                ? `Week ${prospect.dmWeek}/4`
+                : prospect.tier === 1
+                  ? `Step ${prospect.sprintStep}/5`
+                  : `Week ${prospect.cycleWeek ?? "?"}/8`,
+          },
           { label: "Engagements", value: prospect.engagementCountThisCycle },
           { label: "Listings/Yr", value: prospect.listingsPerYear ?? "—" },
         ].map(({ label, value }) => (
@@ -413,6 +433,16 @@ export default function ProspectDetail() {
             size="sm"
             variant="outline"
             className="text-teal-700 hover:bg-teal-50"
+            onClick={() => updateMutation.mutate({ conversionType: "meeting_booked" })}
+          >
+            <CheckCircle2 className="w-4 h-4 mr-1" /> Meeting Booked
+          </Button>
+        )}
+        {prospect.isActive && prospect.track === "decision_maker" && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-orange-700 hover:bg-orange-50"
             onClick={() => updateMutation.mutate({ conversionType: "meeting_booked" })}
           >
             <CheckCircle2 className="w-4 h-4 mr-1" /> Meeting Booked

@@ -199,7 +199,7 @@ export default function Prospects() {
             />
           </div>
           {/* Status filter */}
-          {(["all", "pool", "active", "converted", "removed", "disqualified"] as const).map((s) => (
+          {(["all", "pool", "active", "converted", "removed", "disqualified", "unresponsive"] as const).map((s) => (
             <button
               key={s}
               onClick={() => { setStatusFilter(s as ProspectStatus | "all"); setPage(1); clearSelection(); }}

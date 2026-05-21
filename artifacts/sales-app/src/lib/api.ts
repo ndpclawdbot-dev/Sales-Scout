@@ -17,7 +17,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type Channel = "calls" | "texts" | "emails" | "off";
 export type Track = "decision_maker" | "top_agent" | "under_15";
-export type ProspectStatus = "pool" | "active" | "removed" | "converted" | "disqualified";
+export type ProspectStatus = "pool" | "active" | "inactive" | "removed" | "converted" | "disqualified" | "unresponsive";
 export type ActivityKind = "call" | "text" | "email" | "note";
 export type ActivityOutcome =
   | "connected" | "voicemail" | "no_answer"
@@ -50,6 +50,9 @@ export interface Prospect {
   sprintCompletedAt: string | null;
   cycleNumber: number;
   cycleStartWeek: number;
+  // Decision Maker cadence (track === "decision_maker"): 1..4, null otherwise
+  dmWeek: number | null;
+  dmWeekStartedAt: string | null;
   engagementCountThisCycle: number;
   engagementScore: number;
   isPriority: boolean;
@@ -314,4 +317,8 @@ export const api = {
   disconnectZoho: () => req<{ ok: boolean }>("/sync/zoho/disconnect", { method: "DELETE" }),
   resetZohoToPool: () => req<{ ok: boolean; reset: number }>("/sync/zoho/reset-pool", { method: "POST" }),
   syncTerritoryNames: () => req<{ ok: boolean; updated: number }>("/sync/zoho/sync-territory-names", { method: "POST" }),
-reEngageProspect: (id: number) => req<{ reEngaged: boolean }>(`/prospects/${id}/re-engage`, { method: "POST" }),};
+  reEngageProspect: (id: number) =>
+    req<{ reEngaged: boolean }>(`/prospects/${id}/re-engage`, { method: "POST" }),
+  reEngageDecisionMaker: (id: number) =>
+    req<{ reEngagedDm: boolean }>(`/prospects/${id}/re-engage-dm`, { method: "POST" }),
+};

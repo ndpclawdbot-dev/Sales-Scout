@@ -25,6 +25,7 @@ export const prospectOutcomeEnum = pgEnum("prospect_outcome", [
   "removed",
   "converted",
   "disqualified",
+  "unresponsive",  // Decision Maker who did not book a meeting within their 4-week DM cycle
 ]);
 
 export const conversionTypeEnum = pgEnum("conversion_type", [
@@ -59,6 +60,12 @@ export const prospectsTable = pgTable("prospects", {
   cycleStartWeek: integer("cycle_start_week").notNull().default(0), // rotation week# when cycle began
   cycleStartDate: timestamp("cycle_start_date", { withTimezone: true }),
   cycleEvaluatedAt: timestamp("cycle_evaluated_at", { withTimezone: true }),
+
+  // Decision Maker - separate 4-week cadence (only when track = "decision_maker")
+  // Week 1 & 3: call/text; Week 2 & 4: email. If week > 4 with no meeting booked,
+  // the prospect is marked "unresponsive" and removed from the cycle.
+  dmWeek: integer("dm_week"),
+  dmWeekStartedAt: timestamp("dm_week_started_at", { withTimezone: true }),
 
   // Engagement tracking
   engagementCountThisCycle: integer("engagement_count_this_cycle").notNull().default(0),

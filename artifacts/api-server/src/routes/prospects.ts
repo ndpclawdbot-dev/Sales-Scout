@@ -1,7 +1,12 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, desc, asc, or, sql, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { reEngageProspect } from "../lib/cycleEvaluation";
+import {
+  reEngageProspect,
+  startDecisionMakerCycle,
+  reEngageDecisionMaker,
+  decisionMakerChannelForWeek,
+} from "../lib/cycleEvaluation";
 import {
   db,
   prospectsTable,
@@ -20,8 +25,17 @@ function computeTodayAction(
   tier: number,
   sprintStep: number,
   phaseOffset: number | null,
-  currentWeekNumber: number
+  currentWeekNumber: number,
+  track: string,
+  dmWeek: number | null
 ): string | null {
+  // Decision Makers follow their own 4-week cadence, independent of territory rotation.
+  if (track === "decision_maker") {
+    if (tier === 1) {
+      return SPRINT_ACTIONS[Math.min(sprintStep - 1, 4)] ?? null;
+    }
+    return decisionMakerChannelForWeek(dmWeek);
+  }
   if (tier === 1) {
     return SPRINT_ACTIONS[Math.min(sprintStep - 1, 4)] ?? null;
   }
@@ -40,6 +54,7 @@ function formatProspect(p: typeof prospectsTable.$inferSelect) {
     sprintStartedAt: p.sprintStartedAt?.toISOString() ?? null,
     sprintCompletedAt: p.sprintCompletedAt?.toISOString() ?? null,
     convertedAt: p.convertedAt?.toISOString() ?? null,
+    dmWeekStartedAt: p.dmWeekStartedAt?.toISOString() ?? null,
   };
 }
 
@@ -66,10 +81,12 @@ router.get("/prospects/daily", async (_req, res): Promise<void> => {
         prospect.tier,
         prospect.sprintStep,
         territory?.phaseOffset ?? null,
-        rotationState.currentWeekNumber
+        rotationState.currentWeekNumber,
+        prospect.track,
+        prospect.dmWeek
       );
       const cycleWeek =
-        prospect.tier === 2
+        prospect.tier === 2 && prospect.track !== "decision_maker"
           ? rotationState.currentWeekNumber - prospect.cycleStartWeek + 1
           : null;
       return {
@@ -101,7 +118,7 @@ router.get("/prospects", async (req, res): Promise<void> => {
     .object({
       search: z.string().optional(),
       track: z.enum(["decision_maker", "top_agent", "under_15"]).optional(),
-      status: z.enum(["pool", "active", "removed", "converted", "disqualified"]).optional(),
+      status: z.enum(["pool", "active", "inactive", "removed", "converted", "disqualified", "unresponsive"]).optional(),
       territoryId: z.coerce.number().optional(),
       tier: z.coerce.number().optional(),
       page: z.coerce.number().int().min(1).default(1),
@@ -197,6 +214,7 @@ router.post("/prospects", async (req, res): Promise<void> => {
 
   const rotationState = await getOrCreateRotationState();
   const now = new Date();
+  const isDecisionMaker = parsed.data.track === "decision_maker";
 
   const [prospect] = await db
     .insert(prospectsTable)
@@ -207,6 +225,9 @@ router.post("/prospects", async (req, res): Promise<void> => {
       sprintStep: 1,
       sprintStartedAt: now,
       cycleStartWeek: rotationState.currentWeekNumber,
+      // Decision Makers immediately enter their 4-week DM cadence.
+      dmWeek: isDecisionMaker ? 1 : null,
+      dmWeekStartedAt: isDecisionMaker ? now : null,
     })
     .returning();
 
@@ -298,7 +319,7 @@ router.patch("/prospects/:id", async (req, res): Promise<void> => {
       listingsPerYear: z.number().int().optional(),
       avgPricePoint: z.number().optional(),
       isActive: z.boolean().optional(),
-      status: z.enum(["pool", "active", "removed", "converted", "disqualified"]).optional(),
+      status: z.enum(["pool", "active", "inactive", "removed", "converted", "disqualified", "unresponsive"]).optional(),
       conversionType: z.enum(["shoot_booked", "meeting_booked"]).nullable().optional(),
       disqualifiedReason: z.string().optional(),
       notes: z.string().optional(),
@@ -332,6 +353,15 @@ router.patch("/prospects/:id", async (req, res): Promise<void> => {
     .returning();
 
   if (!prospect) { res.status(404).json({ error: "Prospect not found" }); return; }
+
+  // If track changed to "decision_maker" and DM cycle hasn't been initialized, start it.
+  if (
+    parsed.data.track === "decision_maker" &&
+    prospect.track === "decision_maker" &&
+    prospect.dmWeek === null
+  ) {
+    await startDecisionMakerCycle(prospect.id);
+  }
 
   if (prospect.zohoId) {
     const zohoFields: Parameters<typeof updateZohoContact>[1] = {};
@@ -559,6 +589,32 @@ router.post("/prospects/:id/re-engage", async (req, res): Promise<void> => {
     .where(eq(prospectsTable.id, id));
 
   res.json({ ...formatProspect(updated!), reEngaged: true });
+});
+
+// POST /prospects/:id/re-engage-dm - restart a Decision Maker's 4-week cadence.
+router.post("/prospects/:id/re-engage-dm", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id ?? "");
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [prospect] = await db
+    .select()
+    .from(prospectsTable)
+    .where(eq(prospectsTable.id, id));
+
+  if (!prospect) { res.status(404).json({ error: "Prospect not found" }); return; }
+  if (prospect.track !== "decision_maker") {
+    res.status(400).json({ error: "Prospect is not a decision maker" });
+    return;
+  }
+
+  await reEngageDecisionMaker(id);
+
+  const [updated] = await db
+    .select()
+    .from(prospectsTable)
+    .where(eq(prospectsTable.id, id));
+
+  res.json({ ...formatProspect(updated!), reEngagedDm: true });
 });
 
 export default router;
