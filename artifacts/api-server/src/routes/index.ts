@@ -9,6 +9,7 @@ import messageTemplatesRouter from "./messageTemplates";
 import messagesRouter from "./messages";
 import syncRouter from "./sync";
 import authRouter from "./auth";
+import trackRouter from "./track";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(messageTemplatesRouter);
 router.use(messagesRouter);
 router.use(syncRouter);
 router.use(authRouter);
+router.use(trackRouter);
 
 export default router;
