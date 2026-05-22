@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 import { db, activitiesTable, prospectsTable } from "@workspace/db";
+import { startCycle } from "../lib/cycleEvaluation";
 import { createZohoNote } from "../lib/zoho";
 
 const router: IRouter = Router();

@@ -31,6 +31,7 @@ export const prospectOutcomeEnum = pgEnum("prospect_outcome", [
 export const conversionTypeEnum = pgEnum("conversion_type", [
   "shoot_booked",
   "meeting_booked",
+  "meeting_scheduled",
 ]);
 
 export const prospectsTable = pgTable("prospects", {

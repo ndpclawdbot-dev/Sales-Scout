@@ -24,9 +24,11 @@ const TRACK_CONFIG: Record<Track, { label: string; bg: string; color: string }> 
 const STATUS_CONFIG: Record<ProspectStatus, { label: string; color: string }> = {
   pool: { label: "Pool", color: "bg-[#C7D9E4] text-[#0D1529] border-[#b3cad7]" },
   active: { label: "Active", color: "bg-teal-50 text-teal-700 border-teal-200" },
+  inactive: { label: "Inactive", color: "bg-slate-100 text-slate-600 border-slate-300" },
   removed: { label: "Removed", color: "bg-slate-50 text-slate-500 border-slate-200" },
   converted: { label: "Converted", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   disqualified: { label: "Disqualified", color: "bg-red-50 text-red-700 border-red-200" },
+  unresponsive: { label: "Unresponsive", color: "bg-yellow-50 text-yellow-700 border-yellow-200" },
 };
 
 const PAGE_SIZE = 50;

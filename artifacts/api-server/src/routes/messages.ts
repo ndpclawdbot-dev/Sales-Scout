@@ -186,17 +186,27 @@ router.post("/messages/send-bulk", async (req, res): Promise<void> => {
         // Log activity
         await db.insert(activitiesTable).values({
           prospectId: send.prospectId,
-          type: channel === "text" ? "sms" : "email",
-          details: send.body.substring(0, 500),
+          kind: channel,
+          outcome: "completed",
+          subject: send.subject ?? null,
+          body: send.body.substring(0, 500),
+          notes: null,
+          aiSummary: null,
+          completedAt: new Date(),
           createdAt: new Date(),
         });
 
-        // Log Zoho note
+        // Log Zoho note (fire and forget — Zoho failure must not fail the send)
         if (p.zohoId) {
-          await createZohoNote(
-            p.zohoId,
-            `${channel === "text" ? "SMS" : "Email"} sent: ${send.body.substring(0, 200)}`
-          );
+          try {
+            await createZohoNote(
+              p.zohoId,
+              `${channel === "text" ? "SMS" : "Email"} sent`,
+              send.body.substring(0, 200)
+            );
+          } catch (zohoErr: unknown) {
+            console.error("[zoho] note failed for prospect", p.id, (zohoErr as Error).message);
+          }
         }
 
         sent.push(send.prospectId);
@@ -208,6 +218,7 @@ router.post("/messages/send-bulk", async (req, res): Promise<void> => {
       }
     }
 
+    console.log("send-bulk result:", JSON.stringify({ sent, failed }));
     res.json({ sent, failed });
   } catch (err: unknown) {
     res.status(500).json({ error: (err as Error).message });

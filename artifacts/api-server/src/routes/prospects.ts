@@ -617,4 +617,58 @@ router.post("/prospects/:id/re-engage-dm", async (req, res): Promise<void> => {
   res.json({ ...formatProspect(updated!), reEngagedDm: true });
 });
 
+// POST /prospects/:id/meeting-scheduled — mark a decision maker as converted (meeting booked)
+router.post("/prospects/:id/meeting-scheduled", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id ?? "");
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [prospect] = await db
+    .select()
+    .from(prospectsTable)
+    .where(eq(prospectsTable.id, id));
+
+  if (!prospect) { res.status(404).json({ error: "Prospect not found" }); return; }
+  if (prospect.track !== "decision_maker") { res.status(400).json({ error: "Prospect is not a decision maker" }); return; }
+
+  const [updated] = await db
+    .update(prospectsTable)
+    .set({ status: "converted", conversionType: "meeting_scheduled", convertedAt: new Date() })
+    .where(eq(prospectsTable.id, id))
+    .returning();
+
+  res.json(formatProspect(updated!));
+});
+
+// POST /prospects/:id/set-track — change the prospect's track
+router.post("/prospects/:id/set-track", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id ?? "");
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const parsed = z
+    .object({ track: z.enum(["decision_maker", "top_agent", "under_15"]) })
+    .safeParse(req.body);
+
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const [prospect] = await db
+    .select()
+    .from(prospectsTable)
+    .where(eq(prospectsTable.id, id));
+
+  if (!prospect) { res.status(404).json({ error: "Prospect not found" }); return; }
+
+  const dmFields =
+    parsed.data.track === "decision_maker" && prospect.status === "active"
+      ? { dmWeek: 1, dmWeekStartedAt: new Date() }
+      : {};
+
+  const [updated] = await db
+    .update(prospectsTable)
+    .set({ track: parsed.data.track, ...dmFields })
+    .where(eq(prospectsTable.id, id))
+    .returning();
+
+  res.json(formatProspect(updated!));
+});
+
 export default router;
