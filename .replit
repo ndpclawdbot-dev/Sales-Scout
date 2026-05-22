@@ -5,8 +5,8 @@ run = "NODE_ENV=production node --enable-source-maps artifacts/api-server/dist/i
 [deployment]
 router = "application"
 deploymentTarget = "autoscale"
-build = ["sh", "-c", "pnpm install --frozen-lockfile && NODE_ENV=production pnpm --filter @workspace/sales-app build && pnpm --filter @workspace/api-server build"]
-run = ["sh", "-c", "NODE_ENV=production node --enable-source-maps artifacts/api-server/dist/index.mjs"]
+build = ["sh", "-c", "cd artifacts/sales-app && pnpm install && pnpm run build && cd ../../artifacts/api-server && pnpm install && pnpm run build"]
+run = ["sh", "-c", "cd artifacts/api-server && node dist/index.mjs"]
 
 [deployment.postBuild]
 args = ["pnpm", "store", "prune"]
