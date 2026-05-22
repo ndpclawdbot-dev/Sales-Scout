@@ -2,7 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { evaluateCycles, evaluateDecisionMakers } from "./lib/cycleEvaluation";
 
-const port = Number(process.env["PORT"] ?? "3001");
+const port = Number(process.env["PORT"] ?? "8080");
 
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${process.env["PORT"]}"`);
