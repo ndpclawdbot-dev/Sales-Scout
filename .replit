@@ -1,8 +1,12 @@
 modules = ["nodejs-24", "postgresql-16"]
 
+run = "NODE_ENV=production node --enable-source-maps artifacts/api-server/dist/index.mjs"
+
 [deployment]
 router = "application"
 deploymentTarget = "autoscale"
+build = ["sh", "-c", "pnpm install --frozen-lockfile && NODE_ENV=production pnpm --filter @workspace/sales-app build && pnpm --filter @workspace/api-server build"]
+run = ["sh", "-c", "NODE_ENV=production node --enable-source-maps artifacts/api-server/dist/index.mjs"]
 
 [deployment.postBuild]
 args = ["pnpm", "store", "prune"]
