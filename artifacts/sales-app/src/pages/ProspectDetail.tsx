@@ -9,11 +9,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft, Star, Phone, Mail, MessageSquare, Building2,
   CheckCircle2, AlertTriangle, ChevronLeft, ChevronRight, Plus, MapPin, PlayCircle,
-  PhoneMissed, Voicemail, Pencil
+  PhoneMissed, Voicemail, Pencil, Trash2
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
 
@@ -58,6 +62,7 @@ export default function ProspectDetail() {
   const [logActivityNotes, setLogActivityNotes] = useState("");
   const [showActivityForm, setShowActivityForm] = useState(false);
   const [showCallModal, setShowCallModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [callNotes, setCallNotes] = useState("");
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileDraft, setProfileDraft] = useState({
@@ -118,6 +123,26 @@ export default function ProspectDetail() {
       qc.invalidateQueries({ queryKey: ["prospect", id] });
       setShowActivityForm(false);
       setLogActivityNotes("");
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const moveToPoolMutation = useMutation({
+    mutationFn: () => api.moveToPool(id),
+    onSuccess: () => {
+      toast({ title: "Moved to pool", description: "Prospect removed from active rotation." });
+      qc.invalidateQueries({ queryKey: ["prospect", id] });
+      qc.invalidateQueries({ queryKey: ["prospects"] });
+      qc.invalidateQueries({ queryKey: ["daily"] });
+    },
+    onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => api.deleteProspect(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["prospects"] });
+      navigate("/prospects");
     },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
   });
@@ -359,6 +384,27 @@ export default function ProspectDetail() {
               <Pencil className="w-4 h-4 mr-1.5" />
               Edit
             </Button>
+            {prospect.isActive && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={moveToPoolMutation.isPending}
+                onClick={() => moveToPoolMutation.mutate()}
+              >
+                {moveToPoolMutation.isPending ? "Moving…" : "Move to Pool"}
+              </Button>
+            )}
+            {prospect.status !== "converted" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                onClick={() => setShowDeleteDialog(true)}
+              >
+                <Trash2 className="w-4 h-4 mr-1.5" />
+                Delete
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -657,6 +703,27 @@ export default function ProspectDetail() {
           </Card>
         </div>
       </div>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete prospect?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure? This will permanently delete this prospect from Sales Scout but not from Zoho.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 hover:bg-red-700 text-white"
+              onClick={() => deleteMutation.mutate()}
+            >
+              {deleteMutation.isPending ? "Deleting…" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Call outcome modal */}
       <Dialog open={showCallModal} onOpenChange={(open) => { if (!open) { setShowCallModal(false); setCallNotes(""); } }}>

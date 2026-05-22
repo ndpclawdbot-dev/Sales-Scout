@@ -254,6 +254,7 @@ export const api = {
   updateProspect: (id: number, data: Partial<Prospect>) =>
     req<Prospect>(`/prospects/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteProspect: (id: number) => req<void>(`/prospects/${id}`, { method: "DELETE" }),
+  moveToPool: (id: number) => req<Prospect>(`/prospects/${id}/move-to-pool`, { method: "POST" }),
   logEngagement: (id: number, data: { type: EngagementType; qualityScore?: number; notes?: string }) =>
     req<Engagement>(`/prospects/${id}/engage`, { method: "POST", body: JSON.stringify(data) }),
   advanceSprint: (id: number) =>

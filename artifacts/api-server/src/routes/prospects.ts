@@ -395,6 +395,34 @@ router.delete("/prospects/:id", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
+// POST /prospects/:id/move-to-pool — deactivate a prospect back into the pool
+router.post("/prospects/:id/move-to-pool", async (req, res): Promise<void> => {
+  const id = parseInt(req.params.id ?? "");
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [prospect] = await db
+    .select()
+    .from(prospectsTable)
+    .where(eq(prospectsTable.id, id));
+
+  if (!prospect) { res.status(404).json({ error: "Prospect not found" }); return; }
+
+  const [updated] = await db
+    .update(prospectsTable)
+    .set({
+      status: "pool",
+      isActive: false,
+      dmWeek: null,
+      dmWeekStartedAt: null,
+      sprintStep: 1,
+      cycleNumber: 1,
+    })
+    .where(eq(prospectsTable.id, id))
+    .returning();
+
+  res.json(formatProspect(updated!));
+});
+
 // POST /prospects/:id/activate — move a pool prospect into the active outreach rotation
 router.post("/prospects/:id/activate", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id ?? "");
